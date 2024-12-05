@@ -66,7 +66,7 @@ module.exports = class extends yeoman {
 
     // Have Yeoman greet the user.
     this.log(yosay(
-      chalk.blue('Add-in Generator ') + chalk.green(`(v${this.pkg.version})`)
+      chalk.blue('Add-in Generator ') + chalk.green(`123`)
     ));
 
     var prompts = [{
