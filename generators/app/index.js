@@ -2,7 +2,9 @@ import Generator from 'yeoman-generator'
 import chalk from 'chalk'
 import yosay from 'yosay'
 import camelCase from 'camelcase'
-// import packageInfo from '../../package.json'
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const packageJson = require('../../package.json');
 
 /**
  * As per release 2.0.0 (https://github.com/yeoman/generator/releases/tag/v2.0.0) .extends was depreciated in favor of es6 classes
@@ -19,9 +21,9 @@ export default class extends Generator {
     this.env.options.nodePackageManager = 'npm';
   }
 
-  // initializing() {
-  //   this.pkg = packageInfo;
-  // }
+  initializing() {
+    this.pkg = packageJson;
+  }
 
   _generateGuid() {
     function s4() {
@@ -65,8 +67,7 @@ export default class extends Generator {
   async prompting() {
     // Have Yeoman greet the user.
     this.log(yosay(
-      // chalk.blue('Add-in Generator ') + chalk.green(`(v${this.pkg.version})`)
-      chalk.blue('Add-in Generator ')
+      chalk.blue('Add-in Generator ') + chalk.green(`(v${this.pkg.version})`)
     ));
 
     var prompts = [{
@@ -275,8 +276,8 @@ export default class extends Generator {
         isReactBased,
         date: new Date().toISOString().split('T')[0],
         name: this.props.camelName,
-        pkgname: 'name',
-        version: '0.0.1',
+        pkgname: this.pkg.name,
+        version: this.pkg.version,
         isButton: this.props.isButton,
       },
     )
@@ -288,8 +289,8 @@ export default class extends Generator {
         isReactBased,
         date: new Date().toISOString().split('T')[0],
         name: this.props.camelName,
-        pkgname: 'name',
-        version: '0.0.1',
+        pkgname: this.pkg.name,
+        version: this.pkg.version,
         isButton: this.props.isButton,
         isDriveAddin: this.props.isDriveAddin,
       },
