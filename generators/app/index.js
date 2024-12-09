@@ -63,8 +63,6 @@ export default class extends Generator {
   )
 
   async prompting() {
-    var done = this.async();
-
     // Have Yeoman greet the user.
     this.log(yosay(
       // chalk.blue('Add-in Generator ') + chalk.green(`(v${this.pkg.version})`)
@@ -106,6 +104,17 @@ export default class extends Generator {
       message: 'What is the deployment host URL?',
       default: 'https://www.example.com/myaddin/'
     }];
+
+    // Getting the props values that yeoman stored before
+    this.props = await this.prompt(prompts);
+  }
+
+  async processAnswers() {
+    this.props.camelName = camelCase(this.props.name);
+
+    if (this.props.host && this.props.host.indexOf('/', this.props.host.length - 1) === -1) {
+      this.props.host += '/';
+    }
 
     var MyGeotabPagePrompts = [{
       type: 'list',
@@ -214,14 +223,6 @@ export default class extends Generator {
       default: this.appname
     }];
 
-    // Getting the props values that yeoman stored before
-    this.props = await this.prompt(prompts);
-    this.props.camelName = camelCase(this.props.name);
-
-    if (this.props.host && this.props.host.indexOf('/', this.props.host.length - 1) === -1) {
-      this.props.host += '/';
-    }
-
     let nextPrompts;
     switch (this.props.type) {
       case 'MyGeotabPage':
@@ -240,7 +241,6 @@ export default class extends Generator {
 
     let secondaryAnswers = await this.prompt(nextPrompts);
     Object.assign(this.props, secondaryAnswers);
-    done();
   }
 
   reactFiles() {
