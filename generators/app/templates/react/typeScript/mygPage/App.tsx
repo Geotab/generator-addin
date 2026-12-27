@@ -114,7 +114,7 @@ const App: React.FC = () => {
                         showSelection: true,
                         showCounterPill: false
                     }}
-                    onChange={({ selectedOption }) => setTypeValue(selectedOption) } />
+                    onChange={({ selectedOption }: { selectedOption: string[] }) => setTypeValue(selectedOption)} />
             </FiltersBar>
         </Header>
         <Cards>

@@ -1,6 +1,10 @@
 const path = require('path');
+<% if(!isMapAddin && !isServiceAddin) {%>
 const HtmlWebpackPlugin = require('html-webpack-plugin');
+<% } %>
+<% if(!isServiceAddin) {%>
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
+<% } %>
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 const config = require('./src/config.json');
 
@@ -12,6 +16,7 @@ const transform = function (content, path) {
   let len = config.items.length;
   const { name } = config;
 
+  <% if(!isMapAddin && !isServiceAddin) {%>
   for (let i = 0; i < len; i++) {
     <% if(!isButton) {%>
     config.items[i].url = `${name}/` + config.items[i].url;
@@ -23,6 +28,7 @@ const transform = function (content, path) {
     config.items[i].icon = `${name}/` + config.items[i].icon;
     <% } %>
   }
+  <% } %>
 
   delete config['dev'];
   let response = JSON.stringify(config, null, 2);
@@ -32,7 +38,7 @@ const transform = function (content, path) {
 
 const jsFileName = () => {
   let fileName = '[name]-[contenthash].js'
-  <% if(isButton) {%>
+  <% if(isButton || isMapAddin || isServiceAddin) {%>
     fileName = '<%= name%>.js'
   <% } %>
   return fileName
@@ -40,8 +46,15 @@ const jsFileName = () => {
 
 module.exports = {
   mode: 'production',
+  <% if(isServiceAddin) {%>
+  target: 'webworker',
+  <% } %>
   entry: {
+    <% if(isServiceAddin) {%>
+    bundle: path.resolve(__dirname, 'src/app/scripts/service.js'),
+    <% } else {%>
     bundle: path.resolve(__dirname, 'src/app/index.js'),
+    <% } %>
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -75,6 +88,7 @@ module.exports = {
           'sass-loader'
         ]
       },
+      <% if(!isServiceAddin) {%>
       {
         test: /\.css$/i,
         use: [
@@ -82,6 +96,7 @@ module.exports = {
           "css-loader", "postcss-loader",
         ]
       },
+      <% } %>
       {
         test: /\.(js|jsx)$/,
         exclude: [/node_modules/],
@@ -112,19 +127,25 @@ module.exports = {
     ]
   },
   plugins: [
+    <% if(!isServiceAddin) {%>
     new MiniCssExtractPlugin({
-      filename: "styles.css",
-      chunkFilename: "styles.css"
+      filename: "<%= isMapAddin ? name + '.css' : 'styles.css' %>",
+      chunkFilename: "<%= isMapAddin ? name + '.css' : 'styles.css' %>"
     }),
+    <% } %>
+    <% if(!isMapAddin && !isServiceAddin) {%>
     new HtmlWebpackPlugin({
       title: '<%= name%>',
       filename: `<%= name%>.html`,
       template: 'src/app/<%= name%>.html',
       inject: 'body'
     }),
+    <% } %>
     new CopyWebpackPlugin({
       patterns: [
+        <% if(!isMapAddin && !isServiceAddin) {%>
         { from: './src/app/images/icon.svg', to: 'images/' },
+        <% } %>
         {
           from: './src/config.json',
           transform: transform,
