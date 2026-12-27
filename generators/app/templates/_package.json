@@ -7,9 +7,10 @@
     "node": ">=22.15.0"
   },
   "scripts": {
-    "build": "webpack",
+    "build": "webpack",<% if (isServiceAddin) { %>
+    "test": "node --test",<% } %><% if (!isMapAddin && !isServiceAddin) { %>
     "dev": "webpack serve --config webpack.dev.js",
-    "serve": "webpack serve --config webpack.dev.js",
+    "serve": "webpack serve --config webpack.dev.js",<% } %>
     "postbuild": "node zip.util.js"
   },
   "keywords": [],

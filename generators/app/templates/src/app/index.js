@@ -8,7 +8,7 @@
 const regeneratorRuntime = require('regenerator-runtime');
 
 if(!geotab.addin.<%= root%>){
-    <% if(isButton) {%>
+    <% if(isButton || isMapAddin) {%>
     require('./scripts/<%= root%>');
     <% } else { %>
     require('./scripts/main');

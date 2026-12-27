@@ -54,5 +54,12 @@
   "scripts": {
     "test": "mocha test --timeout 10000"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@yeoman/adapter": "^1.6.0",
+    "mem-fs": "^4.1.5",
+    "mocha": "^11.8.2",
+    "yeoman-environment": "^4.4.3",
+    "yeoman-test": "^11.8.4"
+  }
 }

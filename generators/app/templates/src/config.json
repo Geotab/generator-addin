@@ -1,32 +1,42 @@
 {
-  "name": "<%= name %>",
-  "supportEmail": "<%= supportEmail %>",
+  "name": <%- JSON.stringify(name) %>,
+  "supportEmail": <%- JSON.stringify(supportEmail) %>,
   "version": "0.0.1",
   "items": [{
-    <% if(!isTab) {%>
+    <% if (isServiceAddin) { %>
+    "serviceName": <%- JSON.stringify(serviceName) %>,
+    "serviceSrc": <%- JSON.stringify((host || '') + root + '.js') %>
+    <% } else if (isMapAddin) { %>
+    "page": "map",
+    "mapScript": {
+      "src": <%- JSON.stringify((host || '') + root + '.js') %>,
+      "style": <%- JSON.stringify((host || '') + root + '.css') %>
+    }
+    <% } else if (!isTab) { %>
     <% if (isButton) { %>
-    "page": "<%= page %>",
-    "click": "<%= url %>",
+    "page": <%- JSON.stringify(page) %>,
+    "click": <%- JSON.stringify(url) %>,
     "buttonName": {
-      "en": "<%= menuName %>"
+      "en": <%- JSON.stringify(menuName) %>
     },<% } else { %>
-    "url": "<%= url %>",
-    "category": "<%= path %>",
+    "url": <%- JSON.stringify(url) %>,
+    "category": <%- JSON.stringify(path) %>,
     "menuName": {
-      "en": "<%= menuName %>"
+      "en": <%- JSON.stringify(menuName) %>
     },<% } %>
-    <% } else {%>
-    "page": "device",
-    "tabTitle": "<%= tabTitle %>"
-    <%}%>
     "icon": "images/icon.svg"
+    <% } else { %>
+    "page": "device",
+    "tabTitle": <%- JSON.stringify(tabTitle) %>,
+    "icon": "images/icon.svg"
+    <% } %>
   }],
   <% if (hasStartup) { %>"onStartup": true,<% } %>
   <% if (hasShutdown) { %>"onShutdown": true,<% } %>
   "dev": {
-    "root": "<%= root %>",
+    "root": <%- JSON.stringify(root) %>,
     "dist": {
-      "host": "<%= host %>"
+      "host": <%- JSON.stringify(host) %>
     }
   }
 }

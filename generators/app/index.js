@@ -49,18 +49,11 @@ export default class extends Generator {
   }
 
   _getAddinId = () => (
-    new Promise((resolve, reject) => {
-      var encoded = Buffer.from(this._generateGuid()).toString('base64')
-      for (var i = 0; i < 22; i++) {
-        switch (encoded[i].charCodeAt(0)) {
-          case 47:
-            encoded[i] = '\u005F'
-            break
-          case 43:
-            encoded[i] = '-'
-            break
-        }
-      }
+    new Promise((resolve) => {
+      const encoded = Buffer.from(this._generateGuid())
+        .toString('base64')
+        .replace(/\//g, '_')
+        .replace(/\+/g, '-');
       resolve('a' + encoded.substring(1, 23));
     })
   )
@@ -94,6 +87,12 @@ export default class extends Generator {
       }, {
         name: 'Geotab Drive Add-In Page',
         value: 'DrivePage'
+      }, {
+        name: 'MyGeotab Map Add-In',
+        value: 'MyGeotabMap'
+      }, {
+        name: 'MyGeotab Service Add-In',
+        value: 'MyGeotabService'
       }]
     }, {
       type: 'input',
@@ -103,8 +102,12 @@ export default class extends Generator {
     }, {
       type: 'input',
       name: 'host',
-      message: 'What is the deployment host URL?',
-      default: 'https://www.example.com/myaddin/'
+      message: (answers) => answers.type === 'MyGeotabService'
+        ? 'Optional external HTTPS host URL (leave blank for same-origin relative serviceSrc; external HTTPS hosting requires valid JS MIME types without CSP/cross-origin restrictions):'
+        : 'What is the deployment host URL?',
+      default: (answers) => answers.type === 'MyGeotabService'
+        ? ''
+        : 'https://www.example.com/myaddin/'
     }];
 
     // Getting the props values that yeoman stored before
@@ -112,9 +115,21 @@ export default class extends Generator {
   }
 
   async processAnswers() {
-    this.props.camelName = camelCase(this.props.name);
+    const sanitizedName = (this.props.name || '').replace(/[^a-zA-Z0-9]+/g, ' ').trim();
+    let camel = camelCase(sanitizedName || 'addin');
+    if (/^[0-9]/.test(camel)) {
+      camel = 'addin' + camel.charAt(0).toUpperCase() + camel.slice(1);
+    }
+    this.props.camelName = camel;
 
-    if (this.props.host && this.props.host.indexOf('/', this.props.host.length - 1) === -1) {
+    this.props.host = (this.props.host || '').trim();
+    if (this.props.type === 'MyGeotabMap' || this.props.type === 'MyGeotabService') {
+      if (this.props.host) {
+        this.props.host = this.props.host.replace(/^http:\/\//i, 'https://');
+      }
+    }
+
+    if (this.props.host && !this.props.host.endsWith('/')) {
       this.props.host += '/';
     }
 
@@ -144,7 +159,14 @@ export default class extends Generator {
       default: this.appname
     }];
 
-    let nextPrompts;
+    var MyGeotabServicePrompts = [{
+      type: 'input',
+      name: 'serviceName',
+      message: 'What is the Service Add-In name?',
+      default: this.props.name
+    }];
+
+    let nextPrompts = [];
     switch (this.props.type) {
       case 'MyGeotabPage':
         nextPrompts = MyGeotabPagePrompts;
@@ -156,12 +178,24 @@ export default class extends Generator {
       case 'DrivePage':
         nextPrompts = [MyGeotabPagePrompts[1]];
         this.props.isDriveAddin = true;
-        this.props.path = 'DriveAppLink/'
+        this.props.path = 'DriveAppLink/';
+        break;
+      case 'MyGeotabMap':
+        this.props.isMapAddin = true;
+        this.props.isReactBased = false;
+        this.props.page = 'map';
+        break;
+      case 'MyGeotabService':
+        this.props.isServiceAddin = true;
+        this.props.isReactBased = false;
+        nextPrompts = MyGeotabServicePrompts;
         break;
     }
 
-    let secondaryAnswers = await this.prompt(nextPrompts);
-    Object.assign(this.props, secondaryAnswers);
+    if (nextPrompts.length > 0) {
+      let secondaryAnswers = await this.prompt(nextPrompts);
+      Object.assign(this.props, secondaryAnswers);
+    }
   }
 
   async reactPrompts() {
@@ -291,21 +325,23 @@ export default class extends Generator {
   webpack() {
     const webpackDevPath = 'webpack.dev.js'
     const webpackProdPath = 'webpack.config.js'
-    const { isReactBased, isTypeScriptBased } = this.props;
+    const { isReactBased, isTypeScriptBased, isMapAddin, isServiceAddin } = this.props;
 
-    this.fs.copyTpl(
-      this.templatePath(webpackDevPath),
-      this.destinationPath(webpackDevPath),
-      {
-        isReactBased,
-        isTypeScriptBased,
-        date: new Date().toISOString().split('T')[0],
-        name: this.props.camelName,
-        pkgname: this.pkg.name,
-        version: this.pkg.version,
-        isButton: this.props.isButton,
-      },
-    )
+    if (!isMapAddin && !isServiceAddin) {
+      this.fs.copyTpl(
+        this.templatePath(webpackDevPath),
+        this.destinationPath(webpackDevPath),
+        {
+          isReactBased,
+          isTypeScriptBased,
+          date: new Date().toISOString().split('T')[0],
+          name: this.props.camelName,
+          pkgname: this.pkg.name,
+          version: this.pkg.version,
+          isButton: this.props.isButton,
+        },
+      )
+    }
 
     this.fs.copyTpl(
       this.templatePath(webpackProdPath),
@@ -319,12 +355,14 @@ export default class extends Generator {
         version: this.pkg.version,
         isButton: this.props.isButton,
         isDriveAddin: this.props.isDriveAddin,
+        isMapAddin: Boolean(isMapAddin),
+        isServiceAddin: Boolean(isServiceAddin),
       },
     )
   }
 
   packageJSON() {
-    const { isReactBased, isTypeScriptBased } = this.props;
+    const { isReactBased, isTypeScriptBased, isMapAddin, isServiceAddin } = this.props;
     const packageJsonPath = isReactBased ? 'react/_package.json' : '_package.json'
     this.fs.copyTpl(
       this.templatePath(packageJsonPath),
@@ -332,6 +370,8 @@ export default class extends Generator {
       name: this.props.camelName,
       isButton: this.props.isButton,
       isDriveAddin: this.props.isDriveAddin,
+      isMapAddin: Boolean(isMapAddin),
+      isServiceAddin: Boolean(isServiceAddin),
       isZenithBased: this.props.isZenithBased ? this.props.isZenithBased : false,
       isTypeScriptBased,
     }
@@ -349,6 +389,9 @@ export default class extends Generator {
   }
 
   index() {
+    if (this.props.isMapAddin || this.props.isServiceAddin) {
+      return;
+    }
     var indexLocation = `src/app/${this.props.camelName}.html`;
     this.fs.copyTpl(
       this.templatePath('src/app/index.html'),
@@ -363,11 +406,15 @@ export default class extends Generator {
   }
 
   app() {
+    if (this.props.isServiceAddin) {
+      return;
+    }
     this.fs.copyTpl(
       this.templatePath('src/app/index.js'),
       this.destinationPath('src/app/index.js'), {
       root: this.props.camelName,
-      isButton: this.props.isButton
+      isButton: this.props.isButton,
+      isMapAddin: Boolean(this.props.isMapAddin)
     }
     );
   }
@@ -383,22 +430,47 @@ export default class extends Generator {
         path: this.props.path,
         page: this.props.page,
         menuName: this.props.menuName,
+        serviceName: this.props.serviceName || this.props.name,
         root: this.props.camelName,
         host: this.props.host,
         isButton: this.props.isButton,
         isTab: this.props.isTab,
         tabTitle: this.props.tabTitle,
         isDriveAddin: this.props.isDriveAddin,
+        isMapAddin: Boolean(this.props.isMapAddin),
+        isServiceAddin: Boolean(this.props.isServiceAddin),
         hasStartup: this.props.hasStartup,
         hasShutdown: this.props.hasShutdown,
       },
     )
   }
 
-  scripts() {
-    const { isReactBased, isTypeScriptBased } = this.props;
+  async scripts() {
+    const { isReactBased, isTypeScriptBased, isMapAddin, isServiceAddin } = this.props;
 
-    if (this.props.isButton) {
+    if (isServiceAddin) {
+      this.fs.copyTpl(
+        this.templatePath('src/app/scripts/service.js'),
+        this.destinationPath('src/app/scripts/service.js'), {
+        root: this.props.camelName,
+        serviceName: this.props.serviceName || this.props.name
+      }
+      );
+      this.fs.copyTpl(
+        this.templatePath('test/service.test.js'),
+        this.destinationPath('test/service.test.js'), {
+        root: this.props.camelName
+      }
+      );
+    } else if (isMapAddin) {
+      this.fs.copyTpl(
+        this.templatePath('src/app/scripts/map.js'),
+        this.destinationPath('src/app/scripts/' + this.props.camelName + '.js'), {
+        root: this.props.camelName,
+        name: this.props.name
+      }
+      );
+    } else if (this.props.isButton) {
       this.fs.copyTpl(
         this.templatePath('src/app/scripts/button.js'),
         this.destinationPath('src/app/scripts/' + this.props.camelName + '.js'), {
@@ -406,35 +478,45 @@ export default class extends Generator {
       }
       );
     } else if (isTypeScriptBased) {
-      this._getAddinId().then(addInId => {
-        this.fs.copyTpl(
-          this.templatePath('react/typeScript/mygPage/main.js'),
-          this.destinationPath('src/app/scripts/main.js'), {
-          isReactBased,
-          isTypeScriptBased,
-          addInId,
-          root: this.props.camelName,
-          isDriveAddin: this.props.isDriveAddin
-        }
-        );
-      });
+      const addInId = await this._getAddinId();
+      this.fs.copyTpl(
+        this.templatePath('react/typeScript/mygPage/main.js'),
+        this.destinationPath('src/app/scripts/main.js'), {
+        isReactBased,
+        isTypeScriptBased,
+        addInId,
+        root: this.props.camelName,
+        isDriveAddin: this.props.isDriveAddin
+      }
+      );
     } else {
-      this._getAddinId().then(addInId => {
-        this.fs.copyTpl(
-          this.templatePath('src/app/scripts/main.js'),
-          this.destinationPath('src/app/scripts/main.js'), {
-          isReactBased,
-          isTypeScriptBased,
-          addInId,
-          root: this.props.camelName,
-          isDriveAddin: this.props.isDriveAddin
-        }
-        );
-      });
+      const addInId = await this._getAddinId();
+      this.fs.copyTpl(
+        this.templatePath('src/app/scripts/main.js'),
+        this.destinationPath('src/app/scripts/main.js'), {
+        isReactBased,
+        isTypeScriptBased,
+        addInId,
+        root: this.props.camelName,
+        isDriveAddin: this.props.isDriveAddin
+      }
+      );
     }
   }
 
   css() {
+    if (this.props.isServiceAddin) {
+      return;
+    }
+    if (this.props.isMapAddin) {
+      this.fs.copyTpl(
+        this.templatePath('src/app/styles/map.css'),
+        this.destinationPath('src/app/styles/main.css'), {
+        root: this.props.camelName
+      }
+      );
+      return;
+    }
     if (!this.props.isButton) {
       this.fs.copyTpl(
         this.templatePath('src/app/styles/main.css'),
@@ -446,6 +528,9 @@ export default class extends Generator {
   }
 
   icon() {
+    if (this.props.isMapAddin || this.props.isServiceAddin) {
+      return;
+    }
     this.fs.copy(
       this.templatePath('src/app/images/icon.svg'),
       this.destinationPath('src/app/images/icon.svg')
@@ -465,6 +550,9 @@ export default class extends Generator {
   }
 
   dev() {
+    if (this.props.isMapAddin || this.props.isServiceAddin) {
+      return;
+    }
     // Base
     this.fs.copy(
       this.templatePath('src/.dev/api.js'),
@@ -669,7 +757,9 @@ export default class extends Generator {
   }
 
   end() {
-    // Resolve audit findings in the generated project.
+    if (this.options.skipInstall) {
+      return;
+    }
     this.log('\n' + chalk.green('(generator-addin) Resolving dependencies...'));
     this.spawn('npm', ['audit', 'fix']);
   }
